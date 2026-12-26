@@ -142,7 +142,7 @@ body{padding-bottom:90px}
 <footer>© IMPERIVM SECURITY 2026 · www.imperium.pe · Sistema de Gestión de Personal y Recursos</footer>
 <dialog id="fn"><form id="form"><h2>Nuevo registro</h2>
 <input name="nombre" list="nombres" placeholder="Nombre" required><datalist id="nombres"></datalist>
-<b>¿Qué tiene?</b><div id="ops"></div><input name="otro" placeholder="Otro objeto (opcional)">
+<b>¿Qué tiene?</b><div id="ops"></div><input name="otro" placeholder="Otro objeto (opcional)"><b style="color:#c81e34">⚠️ ¿Se dañó algo?</b><div id="opsd"></div>
 <input name="detalle" placeholder="Detalle">
 <select name="estado"><option>Activo</option><option>En espera</option><option>Supervisor</option></select>
 <select name="turno"><option>Turno A</option><option>Turno B</option><option>Turno C</option><option>Turno Central</option><option>Retén</option></select>
@@ -198,6 +198,9 @@ const reg=r=>`<div class="hist">${esc(r.f)}<br>${chips(r.q)}<br>${esc(r.d)}${r.u
 const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
 const icono=i=>({celular:'📱',botas:'🥾',radio:'📻',uniforme:'👕'})[limpio(i)]||'🎒';
 let filtro='';
+const base=i=>i.replace(/\s*\(dañado\)$/i,'');
+const roto=i=>i!==base(i);
+const vigentes=p=>[...p.q.values()].filter(i=>roto(i)||![...p.q.values()].some(o=>roto(o)&&limpio(base(o))===limpio(i)));
 const pasa=p=>!filtro||(filtro==='equipo'?p.q.size>0:filtro==='espera'?limpio(ultimo(p,'e')).includes('espera'):ultimo(p,'t')===filtro);
 function tarjeta(p){
   const e=ultimo(p,'e'),est=[e,ultimo(p,'t')].filter(Boolean).join(' - ');
@@ -205,19 +208,19 @@ function tarjeta(p){
   const u=p.regs[0].u.startsWith('https://docs.google.com/')?p.regs[0].u:'';
   return `<article><div class="top">${esc(p.n)}</div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
   <small>Entrega: ${esc(p.regs[0].f)}</small><div><b>Acta / Detalle:</b> ${esc(ultimo(p,'d'))}</div>
-  <div class="items">${[...p.q.values()].map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>Entregado</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">Devolver</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
+  <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   <div class="pie"><button class="btn rojo" data-dev>Registrar Devolución</button><button class="btn" data-h>Ver historial</button><details><summary class="btn">Acciones ▾</summary><div class="menu">
   <a href="#" data-new="${esc(p.n)}">Agregar registro</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
 }
 function equipos(){
   const m=new Map();
-  inventario.forEach(i=>m.set(limpio(i.e),{v:i.e,t:i.t,mal:i.m,quien:[]}));
-  personas.forEach(p=>p.q.forEach((v,k)=>{if(!m.has(k))m.set(k,{v,t:null,mal:0,quien:[]});m.get(k).quien.push(p.n)}));
+  inventario.forEach(i=>m.set(limpio(i.e),{v:i.e,t:i.t,mal:i.m,dq:0,quien:[]}));
+  personas.forEach(p=>vigentes(p).forEach(v=>{const n=base(v),k=limpio(n);if(!m.has(k))m.set(k,{v:n,t:null,mal:0,dq:0,quien:[]});const x=m.get(k);x.quien.push(roto(v)?p.n+' (dañado)':p.n);if(roto(v)){x.dq++;x.mal++}}));
   return [...m.values()];
 }
 function tarjetaEq(x){
-  const uso=x.quien.length,hayInv=x.t!==null,lib=hayInv?x.t-x.mal-uso:0;
+  const uso=x.quien.length-x.dq,hayInv=x.t!==null,lib=hayInv?x.t-x.mal-uso:0;
   const parte=(n,c)=>`<i style="flex:${Math.max(0,n)};background:${c}"></i>`;
   const punto=(t,c)=>`<span><i style="background:${c}"></i>${t}</span>`;
   return `<article class="eq"><div class="eqh"><h2>${icono(x.v)} ${esc(x.v)}</h2><span class="est ${!hayInv?'espera':lib<=0?'rojoc':''}">● ${hayInv?Math.max(0,lib)+' Disponibles':'Sin inventario'}</span></div>
@@ -243,7 +246,7 @@ function pintar(){
   document.querySelector('.sub').textContent=vista==='e'?'Gestión y control de equipamiento asignado':'Gestión y control de personal de seguridad y equipamiento asignado';
   if(vista==='e'){
     const l=equipos(),inv=l.filter(x=>x.t!==null),suma=(a,f)=>a.reduce((n,x)=>n+f(x),0);
-    $('#stats').innerHTML=[['Total Equipos',suma(inv,x=>x.t),'Unidades en inventario',''],['En Uso',suma(l,x=>x.quien.length),'Asignados al personal',''],['Disponibles',suma(inv,x=>Math.max(0,x.t-x.mal-x.quien.length)),'Listos para entrega','#16853f'],['Equipos Dañados',suma(inv,x=>x.mal),'Malogrados','#c81e34']].map(x=>`<div class="st">${x[0]}<b style="color:${x[3]||'inherit'}">${x[1]}</b><small>${x[2]}</small></div>`).join('');
+    $('#stats').innerHTML=[['Total Equipos',suma(inv,x=>x.t),'Unidades en inventario',''],['En Uso',suma(l,x=>x.quien.length-x.dq),'Asignados al personal',''],['Disponibles',suma(inv,x=>Math.max(0,x.t-x.mal-(x.quien.length-x.dq))),'Listos para entrega','#16853f'],['Equipos Dañados',suma(l,x=>x.mal),'Malogrados','#c81e34']].map(x=>`<div class="st">${x[0]}<b style="color:${x[3]||'inherit'}">${x[1]}</b><small>${x[2]}</small></div>`).join('');
   }
   $('#al').textContent=cuando+(CSV_URL?'':' (datos de ejemplo)');
   $('#pag').innerHTML=`<span>Mostrando ${ver.length} de ${items.length} · Total registros: ${registros.length}</span><span><button class="btn" data-p="-1" ${pag===1?'disabled':''}>Anterior</button> ${pag} / ${paginas} <button class="btn" data-p="1" ${pag===paginas?'disabled':''}>Siguiente</button></span>`;
@@ -271,6 +274,7 @@ function abrir(n){
   const items=new Map(['Celular','Botas','Radio','Uniforme',...inventario.map(i=>i.e),...personas.flatMap(p=>[...p.q.values()])].map(i=>[limpio(i),i]));
   $('#form').reset();
   $('#ops').innerHTML=[...items.values()].map(i=>`<label><input type="checkbox" name="q" value="${esc(i)}"> ${esc(i)}</label>`).join('');
+  $('#opsd').innerHTML=[...new Map([...items.values()].map(i=>[limpio(base(i)),base(i)])).values()].map(i=>`<label style="display:inline-block;margin:6px 14px 6px 0"><input type="checkbox" name="d" value="${esc(i)}"> ${esc(i)}</label>`).join('');
   $('#nombres').innerHTML=personas.map(p=>`<option value="${esc(p.n)}">`).join('');
   $('#form').elements.nombre.value=n;
   $('#fn').showModal();
@@ -279,7 +283,7 @@ $('#no').onclick=()=>$('#fn').close();
 $('#form').onsubmit=async e=>{
   e.preventDefault();
   const d=new FormData(e.target);
-  const nuevo={nombre:d.get('nombre').trim(),items:[...d.getAll('q'),d.get('otro').trim()].filter(Boolean),detalle:d.get('detalle').trim(),estado:d.get('estado'),turno:d.get('turno')};
+  const nuevo={nombre:d.get('nombre').trim(),items:[...d.getAll('q').filter(i=>!d.getAll('d').includes(base(i))),d.get('otro').trim(),...d.getAll('d').map(i=>i+' (dañado)')].filter(Boolean),detalle:d.get('detalle').trim(),estado:d.get('estado'),turno:d.get('turno')};
   $('#ok').disabled=true;$('#ok').textContent='Guardando...';
   try{
     const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin:d.get('pin'),nuevo})})).json();
