@@ -51,7 +51,7 @@ const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTsjCD1oGgp6pyzH3
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSe9SdZvFbsIMwM4qplbE4CyVn7-e_bTzcfHUqFakkA9zwCCFQ/viewform";
 const SHEET_URL="https://docs.google.com/spreadsheets/d/1zTWNz9C6RIEmzch8YJue_aDlZoC32XLIMVEYHE_71AA/edit";
 const API_URL="https://script.google.com/macros/s/AKfycbwNe1VhT9sYj-qmB2yrQmba7xLePMQgC-S4tHsR83OfJFQiOLsm7iUlA9V2YhcOAXxD0A/exec";  // link de la aplicación web (termina en /exec)
-let inventario=[];const borrados=new Set();
+let inventario=[];const borrados=new Set(),quitados=new Set();
 const DEMO=`Marca temporal,Nombre,¿Qué tiene?,Detalle,Estado,Turno
 25/12/2026 09:00,Marcos R. González,"Celular, Botas",Botas talla 42 y celular para patrullaje nocturno.,Activo,Turno A
 25/12/2026 09:30,Pablo M. Sánchez,"Radio, Uniforme",Uniforme talla M y radio portátil.,Activo,Turno B
@@ -75,7 +75,7 @@ async function cargar(){
     for(const x of data){
       const n=(x[c.n]||'').trim();if(!n||borrados.has(limpio(n))||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
-      const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(Boolean)};
+      const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
       registros.unshift(r);
       const k=limpio(n);
       if(!m.has(k))m.set(k,{n,id:4801+m.size,regs:[],q:new Map()});
@@ -93,7 +93,7 @@ const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
 function tarjeta(p){
   const e=ultimo(p,'e'),est=[e,ultimo(p,'t')].filter(Boolean).join(' - ');
   return `<article><div class="cab"><span class="av">${esc(p.n[0].toUpperCase())}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small></div>${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div>
-  <small>${esc(p.regs[0].f)}</small><div>${chips([...p.q.values()])}</div><div><b>Detalle:</b><br>${esc(ultimo(p,'d'))}</div>
+  <small>${esc(p.regs[0].f)}</small><div>${[...p.q.values()].map(i=>`<span class="chip">${esc(i)} <button title="Quitar" data-n="${esc(p.n)}" data-o="${esc(i)}" style="background:none;border:0;color:#fff;cursor:pointer;font-size:14px;padding:2px 4px">✕</button></span>`).join('')}</div><div><b>Detalle:</b><br>${esc(ultimo(p,'d'))}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   ${p.regs[0].u.startsWith('https://docs.google.com/')?`<a class="btn" style="text-align:center" href="${esc(p.regs[0].u)}" target="_blank">Editar último registro</a>`:''}
   <div class="pie"><button class="link" data-h>Ver historial</button><details><summary class="btn">Acciones</summary><div class="menu">
@@ -129,8 +129,18 @@ async function eliminar(n){
     borrados.add(limpio(n));await cargar();alert(n+' fue eliminado.');
   }catch(e){alert('No se pudo confirmar la eliminación. Actualiza y revisa.')}
 }
+async function quitar(n,o){
+  if(!API_URL){alert('Falta pegar API_URL en index.html');return}
+  const pin=prompt('Quitar "'+o+'" a '+n+'. Escribe la clave:');if(!pin)return;
+  try{
+    const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin,nombre:n,quitar:o})})).json();
+    if(!r.ok){alert(r.error);return}
+    quitados.add(limpio(n)+'|'+limpio(o));await cargar();
+  }catch(e){alert('No se pudo confirmar. Actualiza y revisa.')}
+}
 document.onclick=e=>{
   const b=e.target;
+  if(b.dataset.o)quitar(b.dataset.n,b.dataset.o);
   if(b.dataset.x){e.preventDefault();eliminar(b.dataset.x)}
   if(b.dataset.v){vista=b.dataset.v;pag=1;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));$('#titulo').textContent=titulos[vista];pintar()}
   if(b.dataset.p){pag+=+b.dataset.p;pintar()}
