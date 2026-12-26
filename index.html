@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="es" translate="no"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#111317">
 <title>Imperivm Security | Registro de Personas</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
@@ -36,7 +39,7 @@ footer{text-align:center;color:#667085;font-size:12px;padding:16px;border-top:1p
 <main class="w">
 <h1 id="titulo">Registro de Personas</h1><p class="sub">Gestión y control de personal de seguridad y equipamiento asignado</p>
 <div class="caja"><input id="q" type="search" placeholder="Buscar por nombre, ID o equipo (ej. Marcos)...">
-<a class="btn rojo" data-l="f" target="_blank">+ Nuevo Registro</a><a class="btn" data-l="s" target="_blank">Editar Datos</a><button class="btn" id="act">Actualizar</button></div>
+<a class="btn rojo" data-l="f" target="_blank">+ Nuevo Registro</a><a class="btn" data-l="s" target="_blank">Editar Datos</a><button class="btn" id="act">Actualizar</button><button class="btn" id="instalar">Instalar app</button></div>
 <div class="caja" id="stats"></div>
 <div id="lista"></div>
 <div class="caja" id="pag" style="justify-content:space-between"></div>
@@ -64,13 +67,13 @@ async function cargar(){
     if(CSV_URL){const r=await fetch(CSV_URL,{cache:'no-store'});if(!r.ok)throw 0;t=await r.text()}
     const {data,meta}=Papa.parse(t,{header:true,skipEmptyLines:true});
     const col=k=>meta.fields.find(f=>limpio(f).includes(k));
-    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('detalle'),e:col('estado'),t:col('turno')};
+    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('detalle'),e:col('estado'),t:col('turno'),u:col('editar')};
     if(!c.n)throw 0;
     const m=new Map();registros=[];
     for(const x of data){
-      const n=(x[c.n]||'').trim();if(!n)continue;
+      const n=(x[c.n]||'').trim();if(!n||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
-      const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),q:g('q').split(',').map(s=>s.trim()).filter(Boolean)};
+      const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(Boolean)};
       registros.unshift(r);
       const k=limpio(n);
       if(!m.has(k))m.set(k,{n,id:4801+m.size,regs:[],q:new Map()});
@@ -82,13 +85,14 @@ async function cargar(){
   }catch(e){$('#stats').textContent='No se pudieron leer los datos. Revisa el link CSV y que exista la pregunta Nombre.';$('#lista').innerHTML=''}
 }
 const chips=a=>a.map(i=>`<span class="chip">${esc(i)}</span>`).join('');
-const reg=r=>`<div class="hist">${esc(r.f)}<br>${chips(r.q)}<br>${esc(r.d)}</div>`;
+const reg=r=>`<div class="hist">${esc(r.f)}<br>${chips(r.q)}<br>${esc(r.d)}${r.u.startsWith('https://docs.google.com/')?`<br><a class="btn" style="display:inline-block;margin-top:6px" href="${esc(r.u)}" target="_blank">Editar</a>`:''}</div>`;
 const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
 function tarjeta(p){
   const e=ultimo(p,'e'),est=[e,ultimo(p,'t')].filter(Boolean).join(' - ');
   return `<article><div class="cab"><span class="av">${esc(p.n[0].toUpperCase())}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small></div>${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div>
   <small>${esc(p.regs[0].f)}</small><div>${chips([...p.q.values()])}</div><div><b>Detalle:</b><br>${esc(ultimo(p,'d'))}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
+  ${p.regs[0].u.startsWith('https://docs.google.com/')?`<a class="btn" style="text-align:center" href="${esc(p.regs[0].u)}" target="_blank">Editar último registro</a>`:''}
   <div class="pie"><button class="link" data-h>Ver historial</button><details><summary class="btn">Acciones</summary><div class="menu">
   <a href="${esc(FORM_URL||'#')}" target="_blank">Agregar registro</a><a href="${esc(SHEET_URL||'#')}" target="_blank">Editar o eliminar</a></div></details></div></article>`;
 }
@@ -119,5 +123,13 @@ $('#q').oninput=()=>{pag=1;pintar()};
 $('#act').onclick=cargar;
 const reloj=()=>$('#reloj').textContent=(navigator.onLine?'En línea':'Sin conexión')+' · '+new Date().toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'});
 reloj();setInterval(reloj,30000);
+let aviso=null;
+if(matchMedia('(display-mode: standalone)').matches)$('#instalar').hidden=true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();aviso=e});
+addEventListener('appinstalled',()=>$('#instalar').hidden=true);
+$('#instalar').onclick=async()=>{
+  if(aviso){aviso.prompt();await aviso.userChoice;aviso=null}
+  else alert('Para instalar: en Android abre el menú ⋮ de Chrome y elige "Instalar app" o "Agregar a pantalla de inicio". En iPhone abre Safari, toca Compartir y "Agregar a inicio".');
+};
 cargar();
 </script></body></html>
