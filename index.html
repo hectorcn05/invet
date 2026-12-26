@@ -79,6 +79,10 @@ header .w{position:relative;padding-right:72px}
 body .st,body article,body .caja{border:0;border-radius:16px;box-shadow:0 3px 14px rgba(20,30,50,.16),0 1px 3px rgba(20,30,50,.10)}
 .estado{margin:8px 0 0;font-size:13px}.tit{margin-top:4px}
 body h1{margin:0}body .tit .sub{margin:0}
+.eqh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:14px}
+.rojoc{background:#fdecee;color:#a5172a}
+.barra2{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden;background:#e5e8ee}
+.ley{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px}.ley i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 </style>
 <style id="movil" media="(max-width:700px)">header .w{padding-right:12px}.marca{padding-right:60px}
 .w{padding:0 12px}header .w{gap:8px}header .admin{width:100%;border-top:1px solid #ffffff1f;padding-top:8px}
@@ -206,6 +210,22 @@ function tarjeta(p){
   <div class="pie"><button class="btn rojo" data-dev>Registrar Devolución</button><button class="btn" data-h>Ver historial</button><details><summary class="btn">Acciones ▾</summary><div class="menu">
   <a href="#" data-new="${esc(p.n)}">Agregar registro</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
 }
+function equipos(){
+  const m=new Map();
+  inventario.forEach(i=>m.set(limpio(i.e),{v:i.e,t:i.t,mal:i.m,quien:[]}));
+  personas.forEach(p=>p.q.forEach((v,k)=>{if(!m.has(k))m.set(k,{v,t:null,mal:0,quien:[]});m.get(k).quien.push(p.n)}));
+  return [...m.values()];
+}
+function tarjetaEq(x){
+  const uso=x.quien.length,hayInv=x.t!==null,lib=hayInv?x.t-x.mal-uso:0;
+  const parte=(n,c)=>`<i style="flex:${Math.max(0,n)};background:${c}"></i>`;
+  const punto=(t,c)=>`<span><i style="background:${c}"></i>${t}</span>`;
+  return `<article class="eq"><div class="eqh"><h2>${icono(x.v)} ${esc(x.v)}</h2><span class="est ${!hayInv?'espera':lib<=0?'rojoc':''}">● ${hayInv?Math.max(0,lib)+' Disponibles':'Sin inventario'}</span></div>
+  ${hayInv?`<div class="barra2">${parte(uso,'#2f6fe4')}${parte(lib,'#22a852')}${parte(x.mal,'#dc3545')}</div>
+  <div class="ley">${punto('En uso: '+uso,'#2f6fe4')}${punto('Disponibles: '+Math.max(0,lib),'#22a852')}${punto('Malogrados: '+x.mal,'#dc3545')}</div>
+  <div>Total: <b>${x.t}</b> · Operativos: <b>${x.t-x.mal}</b></div>${lib<0?'<b style="color:#c81e34">Hay más asignados que operativos</b>':''}`:`<div>En uso: <b>${uso}</b></div>`}
+  <small>👤 En posesión de: ${x.quien.map(esc).join(' / ')||'nadie'}</small></article>`;
+}
 function pintar(){
   const q=limpio($('#q').value);
   const hay=t=>limpio(t).includes(q);
@@ -213,19 +233,18 @@ function pintar(){
   if(vista==='r'){items=[null];html=()=>{const c=new Map();personas.forEach(p=>p.q.forEach(v=>c.set(v,(c.get(v)||0)+1)));return `<article><h2>Equipos en uso</h2><table><tr><th>Equipo</th><th>Cantidad</th></tr>${[...c].map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table><p><button class="btn" data-pdf>Imprimir o guardar PDF</button></p></article>`}}
   else if(vista==='p'){items=personas.filter(p=>pasa(p)&&hay(p.n+' #'+p.id+' '+[...p.q.values()].join(' ')));html=tarjeta}
   else if(vista==='h'){items=registros.filter(r=>hay(r.n+' '+r.q.join(' ')));html=r=>`<article><h2>${esc(r.n)}</h2>${reg(r)}</article>`}
-  else{const m=new Map();
-    const nuevo=v=>({v,t:null,mal:0,quien:[]});
-    inventario.forEach(i=>m.set(limpio(i.e),{...nuevo(i.e),t:i.t,mal:i.m}));
-    personas.forEach(p=>p.q.forEach((v,k)=>{if(!m.has(k))m.set(k,nuevo(v));m.get(k).quien.push(p.n)}));
-    items=[...m.values()].filter(x=>hay(x.v+' '+x.quien.join(' ')));
-    html=x=>{const uso=x.quien.length,op=x.t===null?null:x.t-x.mal,lib=op===null?null:op-uso;
-      return `<article><h2>${esc(x.v)}</h2><div>${op===null?`En uso: <b>${uso}</b><br><small>Falta registrarlo en la pestaña Inventario</small>`:`Total: <b>${x.t}</b><br>Operativos: <b>${op}</b><br>En uso: <b>${uso}</b><br>Disponibles: <b>${lib}</b><br>Malogrados: <b>${x.mal}</b>${lib<0?'<br><b style="color:#c81e34">Hay más asignados que operativos</b>':''}`}</div><small>${x.quien.map(esc).join(', ')}</small></article>`}}
+  else{items=equipos().filter(x=>hay(x.v+' '+x.quien.join(' ')));html=tarjetaEq}
   const paginas=Math.max(1,Math.ceil(items.length/6));pag=Math.min(pag,paginas);
   const ver=items.slice((pag-1)*6,pag*6);
   $('#lista').innerHTML=ver.map(html).join('')||'<p>No hay coincidencias.</p>';
   const serv=personas.filter(p=>/activo|supervisor/.test(limpio(ultimo(p,'e')))).length;
   const eq=personas.reduce((a,p)=>a+p.q.size,0);
   $('#stats').innerHTML=[['Total Personal',personas.length,'Registrados en sistema'],['Equipos Asignados',eq,personas.length?(eq/personas.length).toFixed(1)+' promedio por agente':'']].map(x=>`<div class="st">${x[0]}<b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
+  document.querySelector('.sub').textContent=vista==='e'?'Gestión y control de equipamiento asignado':'Gestión y control de personal de seguridad y equipamiento asignado';
+  if(vista==='e'){
+    const l=equipos(),inv=l.filter(x=>x.t!==null),suma=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+    $('#stats').innerHTML=[['Total Equipos',suma(inv,x=>x.t),'Unidades en inventario',''],['En Uso',suma(l,x=>x.quien.length),'Asignados al personal',''],['Disponibles',suma(inv,x=>Math.max(0,x.t-x.mal-x.quien.length)),'Listos para entrega','#16853f'],['Equipos Dañados',suma(inv,x=>x.mal),'Malogrados','#c81e34']].map(x=>`<div class="st">${x[0]}<b style="color:${x[3]||'inherit'}">${x[1]}</b><small>${x[2]}</small></div>`).join('');
+  }
   $('#al').textContent=cuando+(CSV_URL?'':' (datos de ejemplo)');
   $('#pag').innerHTML=`<span>Mostrando ${ver.length} de ${items.length} · Total registros: ${registros.length}</span><span><button class="btn" data-p="-1" ${pag===1?'disabled':''}>Anterior</button> ${pag} / ${paginas} <button class="btn" data-p="1" ${pag===paginas?'disabled':''}>Siguiente</button></span>`;
 }
