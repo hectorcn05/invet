@@ -50,6 +50,8 @@ footer{text-align:center;color:#667085;font-size:12px;padding:16px;border-top:1p
 const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTsjCD1oGgp6pyzH3zFGDxEUxwsKzpUc-IE0C1qdt9vhih9KdCCl6FL2RlQneipb2B6SicrhHVLIxPC/pub?gid=212480866&single=true&output=csv";
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSe9SdZvFbsIMwM4qplbE4CyVn7-e_bTzcfHUqFakkA9zwCCFQ/viewform";
 const SHEET_URL="https://docs.google.com/spreadsheets/d/1zTWNz9C6RIEmzch8YJue_aDlZoC32XLIMVEYHE_71AA/edit";
+const API_URL="https://script.google.com/macros/s/AKfycbwNe1VhT9sYj-qmB2yrQmba7xLePMQgC-S4tHsR83OfJFQiOLsm7iUlA9V2YhcOAXxD0A/exec";  // link de la aplicación web (termina en /exec)
+let inventario=[];const borrados=new Set();
 const DEMO=`Marca temporal,Nombre,¿Qué tiene?,Detalle,Estado,Turno
 25/12/2026 09:00,Marcos R. González,"Celular, Botas",Botas talla 42 y celular para patrullaje nocturno.,Activo,Turno A
 25/12/2026 09:30,Pablo M. Sánchez,"Radio, Uniforme",Uniforme talla M y radio portátil.,Activo,Turno B
@@ -71,7 +73,7 @@ async function cargar(){
     if(!c.n)throw 0;
     const m=new Map();registros=[];
     for(const x of data){
-      const n=(x[c.n]||'').trim();if(!n||limpio(x[c.e]).includes('eliminad'))continue;
+      const n=(x[c.n]||'').trim();if(!n||borrados.has(limpio(n))||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
       const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(Boolean)};
       registros.unshift(r);
@@ -80,6 +82,7 @@ async function cargar(){
       const p=m.get(k);p.regs.unshift(r);r.q.forEach(i=>p.q.set(limpio(i),i));
     }
     personas=[...m.values()];
+    if(API_URL)try{inventario=(await(await fetch(API_URL,{cache:'no-store'})).json()).inv}catch(e){}
     hora=new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
     pintar();
   }catch(e){$('#stats').textContent='No se pudieron leer los datos. Revisa el link CSV y que exista la pregunta Nombre.';$('#lista').innerHTML=''}
@@ -94,7 +97,7 @@ function tarjeta(p){
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   ${p.regs[0].u.startsWith('https://docs.google.com/')?`<a class="btn" style="text-align:center" href="${esc(p.regs[0].u)}" target="_blank">Editar último registro</a>`:''}
   <div class="pie"><button class="link" data-h>Ver historial</button><details><summary class="btn">Acciones</summary><div class="menu">
-  <a href="${esc(FORM_URL||'#')}" target="_blank">Agregar registro</a><a href="${esc(SHEET_URL||'#')}" target="_blank">Editar o eliminar</a></div></details></div></article>`;
+  <a href="${esc(FORM_URL||'#')}" target="_blank">Agregar registro</a><a href="${esc(SHEET_URL||'#')}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
 }
 function pintar(){
   const q=limpio($('#q').value);
@@ -102,8 +105,13 @@ function pintar(){
   let items,html;
   if(vista==='p'){items=personas.filter(p=>hay(p.n+' #'+p.id+' '+[...p.q.values()].join(' ')));html=tarjeta}
   else if(vista==='h'){items=registros.filter(r=>hay(r.n+' '+r.q.join(' ')));html=r=>`<article><h2>${esc(r.n)}</h2>${reg(r)}</article>`}
-  else{const m=new Map();personas.forEach(p=>p.q.forEach((v,k)=>{if(!m.has(k))m.set(k,{v,quien:[]});m.get(k).quien.push(p.n)}));
-    items=[...m.values()].filter(x=>hay(x.v+' '+x.quien.join(' ')));html=x=>`<article><h2>${esc(x.v)} (${x.quien.length})</h2><div>${x.quien.map(esc).join('<br>')}</div></article>`}
+  else{const m=new Map();
+    const nuevo=v=>({v,t:null,mal:0,quien:[]});
+    inventario.forEach(i=>m.set(limpio(i.e),{...nuevo(i.e),t:i.t,mal:i.m}));
+    personas.forEach(p=>p.q.forEach((v,k)=>{if(!m.has(k))m.set(k,nuevo(v));m.get(k).quien.push(p.n)}));
+    items=[...m.values()].filter(x=>hay(x.v+' '+x.quien.join(' ')));
+    html=x=>{const uso=x.quien.length,op=x.t===null?null:x.t-x.mal,lib=op===null?null:op-uso;
+      return `<article><h2>${esc(x.v)}</h2><div>${op===null?`En uso: <b>${uso}</b><br><small>Falta registrarlo en la pestaña Inventario</small>`:`Total: <b>${x.t}</b><br>Operativos: <b>${op}</b><br>En uso: <b>${uso}</b><br>Disponibles: <b>${lib}</b><br>Malogrados: <b>${x.mal}</b>${lib<0?'<br><b style="color:#c81e34">Hay más asignados que operativos</b>':''}`}</div><small>${x.quien.map(esc).join(', ')}</small></article>`}}
   const paginas=Math.max(1,Math.ceil(items.length/6));pag=Math.min(pag,paginas);
   const ver=items.slice((pag-1)*6,pag*6);
   $('#lista').innerHTML=ver.map(html).join('')||'<p>No hay coincidencias.</p>';
@@ -112,8 +120,18 @@ function pintar(){
   $('#pag').innerHTML=`<span>Mostrando ${ver.length} de ${items.length} · Total registros: ${registros.length}</span><span><button class="btn" data-p="-1" ${pag===1?'disabled':''}>Anterior</button> ${pag} / ${paginas} <button class="btn" data-p="1" ${pag===paginas?'disabled':''}>Siguiente</button></span>`;
 }
 const titulos={p:'Registro de Personas',e:'Equipos',h:'Historial'};
+async function eliminar(n){
+  if(!API_URL){alert('Falta pegar API_URL en index.html');return}
+  const pin=prompt('Clave para eliminar a '+n);if(!pin)return;
+  try{
+    const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin,nombre:n})})).json();
+    if(!r.ok){alert(r.error);return}
+    borrados.add(limpio(n));await cargar();alert(n+' fue eliminado.');
+  }catch(e){alert('No se pudo confirmar la eliminación. Actualiza y revisa.')}
+}
 document.onclick=e=>{
   const b=e.target;
+  if(b.dataset.x){e.preventDefault();eliminar(b.dataset.x)}
   if(b.dataset.v){vista=b.dataset.v;pag=1;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));$('#titulo').textContent=titulos[vista];pintar()}
   if(b.dataset.p){pag+=+b.dataset.p;pintar()}
   if('h' in b.dataset){const h=b.closest('article').querySelector('.hh');h.hidden=!h.hidden;b.textContent=h.hidden?'Ver historial':'Ocultar historial'}
