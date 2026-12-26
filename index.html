@@ -83,6 +83,8 @@ body h1{margin:0}body .tit .sub{margin:0}
 .rojoc{background:#fdecee;color:#a5172a}
 .barra2{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden;background:#e5e8ee}
 .ley{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px}.ley i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.pie summary.puntos{list-style:none;width:44px;height:44px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:22px;line-height:1}
+.puntos::-webkit-details-marker{display:none}
 </style>
 <style id="movil" media="(max-width:700px)">header .w{padding-right:12px}.marca{padding-right:60px}
 .w{padding:0 12px}header .w{gap:8px}header .admin{width:100%;border-top:1px solid #ffffff1f;padding-top:8px}
@@ -213,7 +215,7 @@ function tarjeta(p){
   <small>Entrega: ${esc(p.regs[0].f)}</small><div><b>Acta / Detalle:</b> ${esc(ultimo(p,'d'))}</div>
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
-  <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button><details><summary class="btn">Acciones ▾</summary><div class="menu">
+  <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button><details><summary class="btn puntos" title="Acciones" aria-label="Acciones">⋮</summary><div class="menu">
   <a href="#" data-h>Ver historial</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
 }
 function equipos(){
