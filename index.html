@@ -140,6 +140,9 @@ body{padding-bottom:90px}
 <div class="caja" id="pag" style="justify-content:space-between"></div>
 </main>
 <footer>© IMPERIVM SECURITY 2026 · www.imperium.pe · Sistema de Gestión de Personal y Recursos</footer>
+<dialog id="fd"><form id="dev"><h2 id="dt"></h2><p>Marca todo lo que devuelve (o lo que ya se reparó).</p><div id="dl"></div>
+<input name="pin" type="password" placeholder="Clave" required style="width:100%;padding:9px;margin:8px 0;font-size:16px">
+<button class="btn rojo" id="dok">Confirmar</button> <button type="button" class="btn" id="dno">Cancelar</button></form></dialog>
 <dialog id="fn"><form id="form"><h2>Nuevo registro</h2>
 <input name="nombre" list="nombres" placeholder="Nombre" required><datalist id="nombres"></datalist>
 <b>¿Qué tiene?</b><div id="ops"></div><input name="otro" placeholder="Otro objeto (opcional)"><b style="color:#c81e34">⚠️ ¿Se dañó algo?</b><div id="opsd"></div>
@@ -196,7 +199,7 @@ async function cargar(){
 const chips=a=>a.map(i=>`<span class="chip">${esc(i)}</span>`).join('');
 const reg=r=>`<div class="hist">${esc(r.f)}<br>${chips(r.q)}<br>${esc(r.d)}${r.u.startsWith('https://docs.google.com/')?`<br><a class="btn" style="display:inline-block;margin-top:6px" href="${esc(r.u)}" target="_blank">Editar</a>`:''}</div>`;
 const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
-const icono=i=>({celular:'📱',botas:'🥾',radio:'📻',uniforme:'👕'})[limpio(i)]||'🎒';
+const icono=i=>{const k=limpio(i);return /celular|telefono/.test(k)?'📱':/bota/.test(k)?'🥾':/radio/.test(k)?'📻':/uniforme/.test(k)?'👕':'🎒'};
 let filtro='';
 const base=i=>i.replace(/\s*\(dañado\)$/i,'');
 const roto=i=>i!==base(i);
@@ -210,8 +213,8 @@ function tarjeta(p){
   <small>Entrega: ${esc(p.regs[0].f)}</small><div><b>Acta / Detalle:</b> ${esc(ultimo(p,'d'))}</div>
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
-  <div class="pie"><button class="btn rojo" data-dev>Registrar Devolución</button><button class="btn" data-h>Ver historial</button><details><summary class="btn">Acciones ▾</summary><div class="menu">
-  <a href="#" data-new="${esc(p.n)}">Agregar registro</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
+  <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button><details><summary class="btn">Acciones ▾</summary><div class="menu">
+  <a href="#" data-h>Ver historial</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div></article>`;
 }
 function equipos(){
   const m=new Map();
@@ -296,18 +299,43 @@ $('#form').onsubmit=async e=>{
   }catch(x){alert('No se pudo confirmar. Toca Actualizar y revisa antes de guardar otra vez.')}
   $('#ok').disabled=false;$('#ok').textContent='Guardar';
 };
+let devNombre='';
+function abrirDev(n){
+  const p=personas.find(x=>x.n===n),l=p?vigentes(p):[];
+  if(!l.length){alert('No tiene equipos asignados.');return}
+  devNombre=n;$('#dev').reset();$('#dt').textContent=n;
+  $('#dl').innerHTML=l.map(i=>`<label style="display:block;padding:9px 0"><input type="checkbox" name="o" value="${esc(i)}"> ${icono(i)} ${esc(i)}${roto(i)?' → reparado':''}</label>`).join('');
+  $('#fd').showModal();
+}
+$('#dno').onclick=()=>$('#fd').close();
+$('#dev').onsubmit=async e=>{
+  e.preventDefault();
+  const d=new FormData(e.target),l=d.getAll('o');
+  if(!l.length){alert('Marca al menos un objeto.');return}
+  $('#dok').disabled=true;$('#dok').textContent='Guardando...';
+  let hechos=0;
+  try{
+    for(const o of l){
+      const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin:d.get('pin'),nombre:devNombre,quitar:o})})).json();
+      if(!r.ok){alert(r.error);break}
+      quitados.add(limpio(devNombre)+'|'+limpio(o));hechos++;
+    }
+  }catch(x){alert('No se pudo confirmar todo. Actualiza y revisa.')}
+  $('#dok').disabled=false;$('#dok').textContent='Confirmar';
+  if(hechos){if(hechos===l.length)$('#fd').close();await cargar()}
+};
 document.onclick=e=>{
   const b=e.target;
   document.querySelectorAll('.drop[open]').forEach(d=>{if(!d.contains(b)||b.closest('.drop>div'))d.open=false});
   if('new' in b.dataset){e.preventDefault();abrir(b.dataset.new)}
   if('fi' in b.dataset){filtro=b.dataset.fi;pag=1;document.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b&&!!filtro));pintar()}
-  if('dev' in b.dataset){const on=b.closest('article').classList.toggle('devolver');b.textContent=on?'Cancelar devolución':'Registrar Devolución'}
+  if('dev' in b.dataset)abrirDev(b.dataset.dev);
   if('pdf' in b.dataset)print();
   if(b.dataset.o)quitar(b.dataset.n,b.dataset.o);
   if(b.dataset.x){e.preventDefault();eliminar(b.dataset.x)}
   if(b.dataset.v){vista=b.dataset.v;pag=1;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===vista));scrollTo(0,0);$('#titulo').textContent=titulos[vista];pintar()}
   if(b.dataset.p){pag+=+b.dataset.p;pintar()}
-  if('h' in b.dataset){const h=b.closest('article').querySelector('.hh');h.hidden=!h.hidden;b.textContent=h.hidden?'Ver historial':'Ocultar historial'}
+  if('h' in b.dataset){e.preventDefault();const h=b.closest('article').querySelector('.hh');h.hidden=!h.hidden;b.textContent=h.hidden?'Ver historial':'Ocultar historial'}
 };
 document.querySelectorAll('[data-l]').forEach(a=>{const u=SHEET_URL;if(u)a.href=u;else a.onclick=()=>alert('Falta pegar el link en index.html')});
 $('#q').oninput=()=>{pag=1;pintar()};
