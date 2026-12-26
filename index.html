@@ -74,6 +74,10 @@ header .w{position:relative;padding-right:72px}
 .tool>summary{list-style:none;width:48px;height:48px;border-radius:50%;background:#c81e34;display:grid;place-items:center;font-size:22px;border:2px solid #ffffff55}
 .tool>summary::-webkit-details-marker{display:none}
 .tool>div{width:210px!important;color:#14213a}
+.estado{display:flex;justify-content:space-between;align-items:center;color:#5b6475;margin:14px 0 0;gap:10px}
+#ref{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #8b93a3;background:#fff;color:#14213a;font-size:20px;cursor:pointer}
+body .st,body article,body .caja{border:0;border-radius:16px;box-shadow:0 3px 14px rgba(20,30,50,.16),0 1px 3px rgba(20,30,50,.10)}
+.tit{margin-top:10px}
 </style>
 <style id="movil" media="(max-width:700px)">header .w{padding-right:12px}.marca{padding-right:60px}
 .w{padding:0 12px}header .w{gap:8px}header .admin{width:100%;border-top:1px solid #ffffff1f;padding-top:8px}
@@ -112,6 +116,7 @@ nav button{padding:10px 0;font:600 12px system-ui;text-transform:uppercase;borde
 <details class="drop tool"><summary title="Herramientas" aria-label="Herramientas">🔧</summary><div><a class="btn" data-l="s" target="_blank">✏️ Editar datos</a><button class="btn" id="act">🔄 Actualizar</button><button class="btn" id="instalar">⬇️ Instalar app</button></div></details>
 </div></header>
 <main class="w">
+<div class="estado"><span>↻ Actualizado al <span id="al">...</span></span><button id="ref" title="Actualizar" aria-label="Actualizar">↻</button></div>
 <div class="tit"><div><h1 id="titulo">Registro de Personas</h1><p class="sub">Gestión y control de personal de seguridad y equipamiento asignado</p></div>
 <div class="acc"><button class="btn rojo" data-new="">+ Nuevo Registro</button>
 </div></div>
@@ -148,7 +153,7 @@ const DEMO=`Marca temporal,Nombre,¿Qué tiene?,Detalle,Estado,Turno
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const limpio=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
-let personas=[],registros=[],vista='p',pag=1,hora='';
+let cuando='',personas=[],registros=[],vista='p',pag=1,hora='';
 async function cargar(){
   try{
     let t=DEMO;
@@ -171,6 +176,7 @@ async function cargar(){
     personas=[...m.values()];
     if(API_URL)try{inventario=(await(await fetch(API_URL,{cache:'no-store'})).json()).inv}catch(e){}
     hora=new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
+    cuando=new Date().toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false});
     pintar();
   }catch(e){$('#stats').textContent='No se pudieron leer los datos. Revisa el link CSV y que exista la pregunta Nombre.';$('#lista').innerHTML=''}
 }
@@ -210,7 +216,8 @@ function pintar(){
   $('#lista').innerHTML=ver.map(html).join('')||'<p>No hay coincidencias.</p>';
   const serv=personas.filter(p=>/activo|supervisor/.test(limpio(ultimo(p,'e')))).length;
   const eq=personas.reduce((a,p)=>a+p.q.size,0);
-  $('#stats').innerHTML=[['Total Personal',personas.length,'Registrados en sistema'],['Equipos Asignados',eq,personas.length?(eq/personas.length).toFixed(1)+' promedio por agente':''],['En Servicio',serv,'Activos y supervisores'],['Última Actualización',hora,CSV_URL?'Toca Actualizar para refrescar':'Datos de ejemplo']].map(x=>`<div class="st">${x[0]}<b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
+  $('#stats').innerHTML=[['Total Personal',personas.length,'Registrados en sistema'],['Equipos Asignados',eq,personas.length?(eq/personas.length).toFixed(1)+' promedio por agente':'']].map(x=>`<div class="st">${x[0]}<b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
+  $('#al').textContent=cuando+(CSV_URL?'':' (datos de ejemplo)');
   $('#pag').innerHTML=`<span>Mostrando ${ver.length} de ${items.length} · Total registros: ${registros.length}</span><span><button class="btn" data-p="-1" ${pag===1?'disabled':''}>Anterior</button> ${pag} / ${paginas} <button class="btn" data-p="1" ${pag===paginas?'disabled':''}>Siguiente</button></span>`;
 }
 const titulos={r:'Reportes',p:'Registro de Personas',e:'Equipos',h:'Historial'};
@@ -272,7 +279,7 @@ document.onclick=e=>{
 };
 document.querySelectorAll('[data-l]').forEach(a=>{const u=SHEET_URL;if(u)a.href=u;else a.onclick=()=>alert('Falta pegar el link en index.html')});
 $('#q').oninput=()=>{pag=1;pintar()};
-$('#act').onclick=cargar;
+$('#act').onclick=cargar;$('#ref').onclick=cargar;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cargar()});
 addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='k'){e.preventDefault();$('#q').focus()}});
 const reloj=()=>$('#reloj').textContent=(navigator.onLine?'En línea':'Sin conexión')+' · '+new Date().toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'});
