@@ -95,6 +95,7 @@ body h1{margin:0}body .tit .sub{margin:0}
 .pc{flex:1;overflow-y:auto;padding:14px}.pc label{display:block;color:#5b6475;margin-bottom:14px}
 .pc select{display:block;width:100%;margin-top:4px;padding:11px;font-size:16px;border:1px solid #5b6475;border-radius:6px;background:#fff;color:#14213a}
 #pl{margin:14px;padding:13px;border:0;border-radius:8px;background:#17181d;color:#fff;font:700 15px system-ui;cursor:pointer}
+#ed input{display:block;width:100%;font:16px system-ui;padding:9px;margin:4px 0 10px;border:1px solid #cfd5df;border-radius:6px}
 </style>
 <style id="movil" media="(max-width:700px)">header .w{padding-right:12px}.marca{padding-right:60px}
 .w{padding:0 12px}header .w{gap:8px}header .admin{width:100%;border-top:1px solid #ffffff1f;padding-top:8px}
@@ -156,6 +157,9 @@ body{padding-bottom:90px}
 <div class="caja" id="pag" style="justify-content:space-between"></div>
 </main>
 <footer>© IMPERIVM SECURITY 2026 · www.imperium.pe · Sistema de Gestión de Personal y Recursos</footer>
+<dialog id="fe"><form id="ed"><h2 id="et"></h2><label>Empresa - sede<input name="empresa" list="emps-e"></label><datalist id="emps-e"></datalist>
+<label>Fecha de ingreso<input name="ingreso" type="date"></label><input name="pin" type="password" placeholder="Clave" required>
+<button class="btn rojo" id="eok">Guardar</button> <button type="button" class="btn" id="eno">Cancelar</button></form></dialog>
 <dialog id="pf"><div class="ph"><button type="button" id="px" aria-label="Cerrar">✕</button> PANEL DE CONTROL</div>
 <div class="pc">
 <label>Empresa:<select id="f-empresa"></select></label>
@@ -168,7 +172,7 @@ body{padding-bottom:90px}
 <dialog id="fn"><form id="form"><h2>Nuevo registro</h2>
 <input name="nombre" list="nombres" placeholder="Nombre" required><datalist id="nombres"></datalist>
 <b>¿Qué tiene?</b><div id="ops"></div><input name="otro" placeholder="Otro objeto (opcional)"><b style="color:#c81e34">⚠️ ¿Se dañó algo?</b><div id="opsd"></div>
-<input name="detalle" placeholder="Empresa (déjalo vacío para no cambiarla)">
+<input name="detalle" list="emps-l" placeholder="Empresa - sede (vacío: no cambia)"><datalist id="emps-l"></datalist>
 <label>Ingreso: <input name="ingreso" type="date"></label>
 <select name="estado"><option value="">Estado: sin cambio</option><option>Planilla</option><option>RxH</option><option>Activo</option><option>En espera</option><option>Supervisor</option></select>
 <input name="pin" type="password" placeholder="Clave" required>
@@ -205,7 +209,7 @@ async function cargar(){
     for(const x of data){
       const n=(x[c.n]||'').trim();if(!n||borrados.has(limpio(n))||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
-      const r={n,f:g('i')||g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
+      const r={n,f:g('i')||g('f'),d:g('d'),g:g('i'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
       registros.unshift(r);
       const k=limpio(n);
       if(!m.has(k))m.set(k,{n,id:4801+m.size,regs:[],q:new Map()});
@@ -225,7 +229,7 @@ const icono=i=>{const k=limpio(i);return /celular|telefono/.test(k)?'📱':/bota
 const F={empresa:'',estado:'',equipo:''};
 const esBase=r=>/planilla|rxh/.test(limpio(r.e));
 const base_=p=>p.regs.find(r=>esBase(r)&&r.d)||p.regs.find(r=>r.d);
-const nota=p=>p.regs.find(r=>!esBase(r)&&r.d)?.d||'';
+const ing=p=>p.regs.find(r=>r.g)?.g||base_(p)?.f||'';
 const cia=p=>(base_(p)?.d||'Sin empresa').split(/\s*-\s*/)[0].trim();
 const base=i=>i.replace(/\s*\(dañado\)$/i,'');
 const roto=i=>i!==base(i);
@@ -247,8 +251,8 @@ function tarjeta(p){
   const ini=p.n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   const u=p.regs[0].u.startsWith('https://docs.google.com/')?p.regs[0].u:'';
   return `<article><div class="top"><span>${esc(p.n)}</span><details><summary class="btn puntos" title="Acciones" aria-label="Acciones">⋮</summary><div class="menu">
-  <a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
-  <small>Ingreso: ${esc(base_(p)?.f||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>
+  <a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-ed="${esc(p.n)}">Editar empresa / ingreso</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
+  <small>Ingreso: ${esc(ing(p)||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button></div></article>`;
@@ -319,9 +323,32 @@ function abrir(n){
   $('#opsd').innerHTML=[...new Map([...items.values()].map(i=>[limpio(base(i)),base(i)])).values()].map(i=>`<label style="display:inline-block;margin:6px 14px 6px 0"><input type="checkbox" name="d" value="${esc(i)}"> ${esc(i)}</label>`).join('');
   $('#nombres').innerHTML=personas.map(p=>`<option value="${esc(p.n)}">`).join('');
   $('#form').elements.nombre.value=n;
+  $('#emps-l').innerHTML=listaEmp();
   $('#fn').showModal();
 }
 $('#no').onclick=()=>$('#fn').close();
+const listaEmp=()=>[...new Set(personas.map(p=>base_(p)?.d).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');
+let edNombre='';
+function editarP(n){
+  const p=personas.find(x=>x.n===n);edNombre=n;$('#ed').reset();$('#et').textContent=n;
+  $('#emps-e').innerHTML=listaEmp();
+  $('#ed').elements.empresa.value=base_(p)?.d||'';
+  const m=ing(p).match(/^(\d\d)\/(\d\d)\/(\d{4})/);
+  if(m)$('#ed').elements.ingreso.value=m[3]+'-'+m[2]+'-'+m[1];
+  $('#fe').showModal();
+}
+$('#eno').onclick=()=>$('#fe').close();
+$('#ed').onsubmit=async e=>{
+  e.preventDefault();
+  const d=new FormData(e.target),editar={nombre:edNombre,empresa:d.get('empresa').trim(),ingreso:d.get('ingreso').split('-').reverse().join('/')};
+  $('#eok').disabled=true;
+  try{
+    const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin:d.get('pin'),editar})})).json();
+    if(!r.ok)alert(r.error);
+    else{$('#fe').close();alert('Guardado. Puede tardar unos minutos en verse.');await cargar()}
+  }catch(x){alert('No se pudo confirmar. Actualiza y revisa.')}
+  $('#eok').disabled=false;
+};
 $('#form').onsubmit=async e=>{
   e.preventDefault();
   const d=new FormData(e.target);
@@ -369,6 +396,7 @@ $('#pf').onclick=e=>{if(e.target===$('#pf'))$('#pf').close()};
 for(const k in F)$('#f-'+k).onchange=e=>{F[k]=e.target.value;marcar()};
 $('#pl').onclick=()=>{for(const k in F){F[k]='';$('#f-'+k).value=''}marcar()};
 document.onclick=e=>{
+  if('ed' in e.target.dataset){e.preventDefault();editarP(e.target.dataset.ed)}
   const b=e.target;
   document.querySelectorAll('.drop[open]').forEach(d=>{if(!d.contains(b)||b.closest('.drop>div'))d.open=false});
   if('new' in b.dataset){e.preventDefault();abrir(b.dataset.new)}
