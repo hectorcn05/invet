@@ -88,6 +88,7 @@ body h1{margin:0}body .tit .sub{margin:0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .top details{margin:0;flex:none}.top summary.puntos{list-style:none;width:40px;height:40px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:22px;background:transparent;color:#fff;border:1px solid #ffffff55;min-height:0;cursor:pointer}
 .top .menu{top:110%;bottom:auto;font-weight:400;box-shadow:0 8px 24px #0004}
+.drop.fil>div{max-height:60vh;overflow-y:auto}
 </style>
 <style id="movil" media="(max-width:700px)">header .w{padding-right:12px}.marca{padding-right:60px}
 .w{padding:0 12px}header .w{gap:8px}header .admin{width:100%;border-top:1px solid #ffffff1f;padding-top:8px}
@@ -140,7 +141,7 @@ body{padding-bottom:90px}
 </div></div>
 <div class="stats" id="stats"></div>
 <div class="filtros"><input id="q" type="search" placeholder="Buscar por nombre, ID o equipo (Ctrl + K)">
-<details class="drop fil"><summary class="btn">☰ Filtros</summary><div><button class="btn pill" data-fi="Turno A">Turno A</button><button class="btn pill" data-fi="Turno B">Turno B</button><button class="btn pill" data-fi="equipo">Con equipamiento</button><button class="btn pill" data-fi="espera">Pendientes</button><button class="btn pill" data-fi="">Limpiar filtros</button></div></details></div>
+<details class="drop fil"><summary class="btn">☰ Filtros</summary><div><button class="btn pill" data-fi="Turno A">Turno A</button><button class="btn pill" data-fi="Turno B">Turno B</button><button class="btn pill" data-fi="equipo">Con equipamiento</button><button class="btn pill" data-fi="espera">Pendientes</button><button class="btn pill" data-fi="">Limpiar filtros</button><b style="color:#14213a;padding:4px">Empresa</b><span id="emps" style="display:contents"></span></div></details></div>
 <div id="lista"></div>
 <div class="caja" id="pag" style="justify-content:space-between"></div>
 </main>
@@ -205,18 +206,22 @@ const chips=a=>a.map(i=>`<span class="chip">${esc(i)}</span>`).join('');
 const reg=r=>`<div class="hist">${esc(r.f)}<br>${chips(r.q)}<br>${esc(r.d)}${r.u.startsWith('https://docs.google.com/')?`<br><a class="btn" style="display:inline-block;margin-top:6px" href="${esc(r.u)}" target="_blank">Editar</a>`:''}</div>`;
 const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
 const icono=i=>{const k=limpio(i);return /celular|telefono/.test(k)?'📱':/bota/.test(k)?'🥾':/radio/.test(k)?'📻':/uniforme/.test(k)?'👕':'🎒'};
-let filtro='';
+let filtro='',empresa='';
+const esBase=r=>/planilla|rxh/.test(limpio(r.e));
+const base_=p=>p.regs.find(r=>esBase(r)&&r.d);
+const nota=p=>p.regs.find(r=>!esBase(r)&&r.d)?.d||'';
+const cia=p=>(base_(p)?.d||'Sin empresa').split(' - ')[0].trim();
 const base=i=>i.replace(/\s*\(dañado\)$/i,'');
 const roto=i=>i!==base(i);
 const vigentes=p=>[...p.q.values()].filter(i=>roto(i)||![...p.q.values()].some(o=>roto(o)&&limpio(base(o))===limpio(i)));
-const pasa=p=>!filtro||(filtro==='equipo'?p.q.size>0:filtro==='espera'?limpio(ultimo(p,'e')).includes('espera'):ultimo(p,'t')===filtro);
+const pasa=p=>(!empresa||limpio(cia(p))===empresa)&&(!filtro||(filtro==='equipo'?p.q.size>0:filtro==='espera'?limpio(ultimo(p,'e')).includes('espera'):ultimo(p,'t')===filtro));
 function tarjeta(p){
   const e=ultimo(p,'e'),est=[e,ultimo(p,'t')].filter(Boolean).join(' - ');
   const ini=p.n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   const u=p.regs[0].u.startsWith('https://docs.google.com/')?p.regs[0].u:'';
   return `<article><div class="top"><span>${esc(p.n)}</span><details><summary class="btn puntos" title="Acciones" aria-label="Acciones">⋮</summary><div class="menu">
   <a href="#" data-h>Ver historial</a>${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
-  <small>Entrega: ${esc(p.regs[0].f)}</small><div><b>Acta / Detalle:</b> ${esc(ultimo(p,'d'))}</div>
+  <small>Ingreso: ${esc(base_(p)?.f||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>${nota(p)?`<small>Nota: ${esc(nota(p))}</small>`:''}
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button></div></article>`;
@@ -242,7 +247,7 @@ function pintar(){
   const hay=t=>limpio(t).includes(q);
   let items,html;
   if(vista==='r'){items=[null];html=()=>{const c=new Map();personas.forEach(p=>p.q.forEach(v=>c.set(v,(c.get(v)||0)+1)));return `<article><h2>Equipos en uso</h2><table><tr><th>Equipo</th><th>Cantidad</th></tr>${[...c].map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table><p><button class="btn" data-pdf>Imprimir o guardar PDF</button></p></article>`}}
-  else if(vista==='p'){items=personas.filter(p=>pasa(p)&&hay(p.n+' #'+p.id+' '+[...p.q.values()].join(' ')));html=tarjeta}
+  else if(vista==='p'){items=personas.filter(p=>pasa(p)&&hay(p.n+' #'+p.id+' '+(base_(p)?.d||'')+' '+[...p.q.values()].join(' ')));html=tarjeta}
   else if(vista==='h'){items=registros.filter(r=>hay(r.n+' '+r.q.join(' ')));html=r=>`<article><h2>${esc(r.n)}</h2>${reg(r)}</article>`}
   else{items=equipos().filter(x=>hay(x.v+' '+x.quien.join(' ')));html=tarjetaEq}
   const paginas=Math.max(1,Math.ceil(items.length/6));pag=Math.min(pag,paginas);
@@ -256,6 +261,8 @@ function pintar(){
     const l=equipos(),inv=l.filter(x=>x.t!==null),suma=(a,f)=>a.reduce((n,x)=>n+f(x),0);
     $('#stats').innerHTML=[['Total Equipos',suma(inv,x=>x.t),'Unidades en inventario',''],['En Uso',suma(l,x=>x.quien.length-x.dq),'Asignados al personal',''],['Disponibles',suma(inv,x=>Math.max(0,x.t-x.mal-(x.quien.length-x.dq))),'Listos para entrega','#16853f'],['Equipos Dañados',suma(l,x=>x.mal),'Malogrados','#c81e34']].map(x=>`<div class="st">${x[0]}<b style="color:${x[3]||'inherit'}">${x[1]}</b><small>${x[2]}</small></div>`).join('');
   }
+  const cias=[...new Map(personas.map(p=>[limpio(cia(p)),cia(p)]))].sort((a,b)=>a[1].localeCompare(b[1],'es'));
+  $('#emps').innerHTML=cias.map(([k,v])=>`<button class="btn pill${empresa===k?' on':''}" data-em="${esc(k)}">${esc(v)}</button>`).join('');
   $('#al').textContent=cuando+(CSV_URL?'':' (datos de ejemplo)');
   $('#pag').innerHTML=`<span>Mostrando ${ver.length} de ${items.length} · Total registros: ${registros.length}</span><span><button class="btn" data-p="-1" ${pag===1?'disabled':''}>Anterior</button> ${pag} / ${paginas} <button class="btn" data-p="1" ${pag===paginas?'disabled':''}>Siguiente</button></span>`;
 }
@@ -333,7 +340,8 @@ document.onclick=e=>{
   const b=e.target;
   document.querySelectorAll('.drop[open]').forEach(d=>{if(!d.contains(b)||b.closest('.drop>div'))d.open=false});
   if('new' in b.dataset){e.preventDefault();abrir(b.dataset.new)}
-  if('fi' in b.dataset){filtro=b.dataset.fi;pag=1;document.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b&&!!filtro));pintar()}
+  if('em' in b.dataset){empresa=b.dataset.em;pag=1;pintar()}
+  if('fi' in b.dataset){if(!b.dataset.fi)empresa='';filtro=b.dataset.fi;pag=1;document.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b&&!!filtro));pintar()}
   if('dev' in b.dataset)abrirDev(b.dataset.dev);
   if('pdf' in b.dataset)print();
   if(b.dataset.o)quitar(b.dataset.n,b.dataset.o);
