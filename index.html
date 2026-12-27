@@ -168,9 +168,9 @@ body{padding-bottom:90px}
 <dialog id="fn"><form id="form"><h2>Nuevo registro</h2>
 <input name="nombre" list="nombres" placeholder="Nombre" required><datalist id="nombres"></datalist>
 <b>¿Qué tiene?</b><div id="ops"></div><input name="otro" placeholder="Otro objeto (opcional)"><b style="color:#c81e34">⚠️ ¿Se dañó algo?</b><div id="opsd"></div>
-<input name="detalle" placeholder="Detalle">
-<select name="estado"><option>Activo</option><option>En espera</option><option>Supervisor</option></select>
-<select name="turno"><option>Turno A</option><option>Turno B</option><option>Turno C</option><option>Turno Central</option><option>Retén</option></select>
+<input name="detalle" placeholder="Empresa (déjalo vacío para no cambiarla)">
+<label>Ingreso: <input name="ingreso" type="date"></label>
+<select name="estado"><option value="">Estado: sin cambio</option><option>Planilla</option><option>RxH</option><option>Activo</option><option>En espera</option><option>Supervisor</option></select>
 <input name="pin" type="password" placeholder="Clave" required>
 <button class="btn rojo" id="ok">Guardar</button> <button type="button" class="btn" id="no">Cancelar</button></form></dialog>
 <div class="abajo"><button data-v="p" class="on">👥<br>Personal</button><button data-v="e">🖥️<br>Equipos</button><button data-v="r">📄<br>Reportes</button></div>
@@ -198,14 +198,14 @@ async function cargar(){
     if(CSV_URL){const r=await fetch(CSV_URL,{cache:'no-store'});if(!r.ok)throw 0;t=await r.text()}
     const {data,meta}=Papa.parse(t,{header:true,skipEmptyLines:true});
     const col=k=>meta.fields.find(f=>limpio(f).includes(k));
-    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('detalle'),e:col('estado'),t:col('turno'),u:col('editar')};
+    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('empresa')||col('detalle'),i:col('ingreso'),e:col('estado'),t:col('turno'),u:col('editar')};
     if(!c.n)throw 0;
     const m=new Map();registros=[];
     for(const z of pendientes)if(!data.some(x=>x[c.f]===z.f&&x[c.n]===z.nombre))data.push({[c.f]:z.f,[c.n]:z.nombre,[c.q]:z.q,[c.d]:z.detalle,[c.e]:z.estado,[c.t]:z.turno});
     for(const x of data){
       const n=(x[c.n]||'').trim();if(!n||borrados.has(limpio(n))||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
-      const r={n,f:g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
+      const r={n,f:g('i')||g('f'),d:g('d'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
       registros.unshift(r);
       const k=limpio(n);
       if(!m.has(k))m.set(k,{n,id:4801+m.size,regs:[],q:new Map()});
@@ -224,7 +224,7 @@ const ultimo=(p,k)=>p.regs.find(r=>r[k])?.[k]||'';
 const icono=i=>{const k=limpio(i);return /celular|telefono/.test(k)?'📱':/bota/.test(k)?'🥾':/radio/.test(k)?'📻':/uniforme/.test(k)?'👕':'🎒'};
 const F={empresa:'',estado:'',equipo:''};
 const esBase=r=>/planilla|rxh/.test(limpio(r.e));
-const base_=p=>p.regs.find(r=>esBase(r)&&r.d);
+const base_=p=>p.regs.find(r=>esBase(r)&&r.d)||p.regs.find(r=>r.d);
 const nota=p=>p.regs.find(r=>!esBase(r)&&r.d)?.d||'';
 const cia=p=>(base_(p)?.d||'Sin empresa').split(/\s*-\s*/)[0].trim();
 const base=i=>i.replace(/\s*\(dañado\)$/i,'');
@@ -247,8 +247,8 @@ function tarjeta(p){
   const ini=p.n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   const u=p.regs[0].u.startsWith('https://docs.google.com/')?p.regs[0].u:'';
   return `<article><div class="top"><span>${esc(p.n)}</span><details><summary class="btn puntos" title="Acciones" aria-label="Acciones">⋮</summary><div class="menu">
-  ${u?`<a href="${esc(u)}" target="_blank">Editar último registro</a>`:''}<a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
-  <small>Ingreso: ${esc(base_(p)?.f||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>${nota(p)?`<small>Nota: ${esc(nota(p))}</small>`:''}
+  <a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
+  <small>Ingreso: ${esc(base_(p)?.f||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button></div></article>`;
@@ -325,7 +325,7 @@ $('#no').onclick=()=>$('#fn').close();
 $('#form').onsubmit=async e=>{
   e.preventDefault();
   const d=new FormData(e.target);
-  const nuevo={nombre:d.get('nombre').trim(),items:[...d.getAll('q').filter(i=>!d.getAll('d').includes(base(i))),d.get('otro').trim(),...d.getAll('d').map(i=>i+' (dañado)')].filter(Boolean),detalle:d.get('detalle').trim(),estado:d.get('estado'),turno:d.get('turno')};
+  const nuevo={nombre:d.get('nombre').trim(),items:[...d.getAll('q').filter(i=>!d.getAll('d').includes(base(i))),d.get('otro').trim(),...d.getAll('d').map(i=>i+' (dañado)')].filter(Boolean),detalle:d.get('detalle').trim(),estado:d.get('estado'),ingreso:d.get('ingreso').split('-').reverse().join('/')};
   $('#ok').disabled=true;$('#ok').textContent='Guardando...';
   try{
     const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({pin:d.get('pin'),nuevo})})).json();
