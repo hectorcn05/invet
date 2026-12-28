@@ -151,7 +151,7 @@ body{padding-bottom:90px}
 <div class="acc"><button class="btn rojo nuevo" data-new="" aria-label="Nuevo registro" title="Nuevo registro">+ Nuevo Registro</button>
 </div></div>
 <div class="stats" id="stats"></div>
-<div class="filtros"><input id="q" type="search" placeholder="Buscar por nombre, ID o equipo (Ctrl + K)">
+<div class="filtros"><input id="q" type="search" placeholder="Buscar por nombre, DNI o equipo (Ctrl + K)">
 <button class="btn fil" id="bf">☰ Filtros</button></div>
 <div id="lista"></div>
 <div class="caja" id="pag" style="justify-content:space-between"></div>
@@ -202,14 +202,14 @@ async function cargar(){
     if(CSV_URL){const r=await fetch(CSV_URL,{cache:'no-store'});if(!r.ok)throw 0;t=await r.text()}
     const {data,meta}=Papa.parse(t,{header:true,skipEmptyLines:true});
     const col=k=>meta.fields.find(f=>limpio(f).includes(k));
-    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('empresa')||col('detalle'),i:col('ingreso'),e:col('estado'),t:col('turno'),u:col('editar')};
+    const c={f:col('marca')||col('timestamp'),n:col('nombre'),q:col('tiene'),d:col('empresa')||col('detalle'),i:col('ingreso'),e:col('estado'),t:col('turno'),u:col('editar'),dni:col('dni')};
     if(!c.n)throw 0;
     const m=new Map();registros=[];
     for(const z of pendientes)if(!data.some(x=>x[c.f]===z.f&&x[c.n]===z.nombre))data.push({[c.f]:z.f,[c.n]:z.nombre,[c.q]:z.q,[c.d]:z.detalle,[c.e]:z.estado,[c.t]:z.turno});
     for(const x of data){
       const n=(x[c.n]||'').trim();if(!n||borrados.has(limpio(n))||limpio(x[c.e]).includes('eliminad'))continue;
       const g=k=>(x[c[k]]||'').trim();
-      const r={n,f:g('i')||g('f'),d:g('d'),g:g('i'),e:g('e'),t:g('t'),u:g('u'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
+      const r={n,f:g('i')||g('f'),d:g('d'),g:g('i'),e:g('e'),t:g('t'),u:g('u'),dni:g('dni'),q:g('q').split(',').map(s=>s.trim()).filter(i=>i&&!quitados.has(limpio(n)+'|'+limpio(i)))};
       registros.unshift(r);
       const k=limpio(n);
       if(!m.has(k))m.set(k,{n,id:4801+m.size,regs:[],q:new Map()});
@@ -251,8 +251,8 @@ function tarjeta(p){
   const ini=p.n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   const u=p.regs[0].u.startsWith('https://docs.google.com/')?p.regs[0].u:'';
   return `<article><div class="top"><span>${esc(p.n)}</span><details><summary class="btn puntos" title="Acciones" aria-label="Acciones">⋮</summary><div class="menu">
-  <a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-ed="${esc(p.n)}">Editar empresa / ingreso</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><h2>${esc(p.n)}</h2><small>ID: #${p.id}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
-  <small>Ingreso: ${esc(ing(p)||'—')}</small><div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>
+  <a href="${esc(SHEET_URL)}" target="_blank">Editar en la hoja</a><a href="#" data-ed="${esc(p.n)}">Editar empresa / ingreso</a><a href="#" data-x="${esc(p.n)}">Eliminar persona</a></div></details></div><div class="cab"><span class="av">${esc(ini)}</span><div><small>DNI: ${esc(ultimo(p,'dni')||'—')}</small> ${est?`<span class="est ${limpio(e).includes('espera')?'espera':''}">● ${esc(est)}</span>`:''}</div></div>
+  <div><b>Empresa:</b> ${esc(base_(p)?.d||'Sin empresa')}</div>
   <div class="items">${vigentes(p).map(i=>`<div class="it${/rot|malogr|dañ/i.test(i)?' mal':''}"><span>${icono(i)} ${esc(i)} • <em>${roto(i)?'⚠️':'Entregado'}</em></span><span class="ok">✓</span><button class="dv" data-n="${esc(p.n)}" data-o="${esc(i)}">${roto(i)?'Reparado':'Devolver'}</button></div>`).join('')||'<small>Sin equipos asignados.</small>'}</div>
   <div class="hh" hidden>${p.regs.map(reg).join('')}</div>
   <div class="pie"><button class="btn rojo" data-dev="${esc(p.n)}">Registrar Devolución</button><button class="btn" data-new="${esc(p.n)}">+ Agregar registro</button></div></article>`;
@@ -280,7 +280,7 @@ function pintar(){
   const hay=t=>limpio(t).includes(q);
   let items,html;
   if(vista==='r'){items=[null];html=()=>{const c=new Map();personas.forEach(p=>p.q.forEach(v=>c.set(v,(c.get(v)||0)+1)));return `<article><h2>Equipos en uso</h2><table><tr><th>Equipo</th><th>Cantidad</th></tr>${[...c].map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table><p><button class="btn" data-pdf>Imprimir o guardar PDF</button></p></article>`}}
-  else if(vista==='p'){items=personas.filter(p=>pasa(p)&&hay(p.n+' #'+p.id+' '+(base_(p)?.d||'')+' '+[...p.q.values()].join(' ')));html=tarjeta}
+  else if(vista==='p'){items=personas.filter(p=>pasa(p)&&hay(p.n+' '+ultimo(p,'dni')+' '+(base_(p)?.d||'')+' '+[...p.q.values()].join(' ')));html=tarjeta}
   else if(vista==='h'){items=registros.filter(r=>hay(r.n+' '+r.q.join(' ')));html=r=>`<article><h2>${esc(r.n)}</h2>${reg(r)}</article>`}
   else{items=equipos().filter(x=>(!activo()||filtrados(x).length)&&hay(x.v+' '+x.quien.join(' ')));html=tarjetaEq}
   const paginas=Math.max(1,Math.ceil(items.length/6));pag=Math.min(pag,paginas);
