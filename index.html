@@ -157,6 +157,7 @@ article{transition:box-shadow .2s}article:hover{box-shadow:0 8px 24px rgba(20,30
 @media(max-width:700px){.filtros button.fil{position:fixed}.filtros{position:static}}
 .rep{grid-column:1/-1}.reph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:14px}
 .scroll{overflow:auto;max-height:65vh}.rep th{position:sticky;top:0;background:#111c30;color:#fff;white-space:nowrap}.rep td{font-size:13px;overflow-wrap:normal;min-width:80px}
+@media(max-width:700px){.sub,.st small{display:none}.st{padding:8px 12px}.st b{font-size:20px}.stats{gap:8px;margin-bottom:10px}.tit{margin:8px 0}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
 <header><div class="w">
@@ -213,6 +214,7 @@ const DEMO=`Marca temporal,Nombre,¿Qué tiene?,Detalle,Estado,Turno
 25/12/2026 07:15,Sergio Palacios,"Radio, Uniforme",Pendiente asignación de patrulla.,En espera,Retén
 25/12/2026 08:30,Daniela Méndez,"Radio, Auriculares, Chaleco",Equipo de la central de monitoreo.,Activo,Turno A`;
 const $=s=>document.querySelector(s);
+if(matchMedia('(max-width:700px)').matches)$('#q').placeholder='Buscar nombre, DNI o equipo';
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const limpio=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
 let planilla=[],cuando='',personas=[],registros=[],vista='p',pag=1,hora='';
